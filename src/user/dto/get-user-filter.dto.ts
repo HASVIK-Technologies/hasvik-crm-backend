@@ -13,7 +13,7 @@ import {
   Min,
 } from 'class-validator';
 
-import { UIUserRole } from '../../mongo/enums/user-role.enum';
+import { UIUserRole } from '@hasvik-technologies/shared-services/mongo';
 
 export class UserFilterDto {
   @ApiPropertyOptional({

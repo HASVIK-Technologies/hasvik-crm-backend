@@ -7,7 +7,8 @@ import {
 import { isDeepStrictEqual } from 'node:util';
 import { isObjectIdOrHexString } from 'mongoose';
 
-import { MongoService } from '../mongo/mongo.service';
+import { MongoService } from '@hasvik-technologies/shared-services/mongo';
+import type { MongoModels } from '../mongo/mongo.models';
 import { Business } from 'src/mongo/interfaces';
 
 import { CreateBusinessDto } from './dto/create-business.dto';
@@ -19,7 +20,7 @@ import { BusinessStatus } from '../mongo/enums';
 import { FollowUpService } from '../followup/followup.service';
 import { FollowUpResponse } from 'src/followup/interface/followup-response';
 import { AuditLogService } from '../audit-log/audit-log.service';
-import { AuditLogAction, EntityType } from '../mongo/enums';
+import { AuditLogAction, EntityType } from '@hasvik-technologies/shared-services/mongo';
 
 function normalizeForComparison(value: unknown): unknown {
   const serialized = JSON.stringify(value);
@@ -31,7 +32,7 @@ export class BusinessService {
   private readonly logger = new Logger(BusinessService.name);
 
   constructor(
-    private readonly mongo: MongoService,
+    private readonly mongo: MongoService<MongoModels>,
     private readonly followUpService: FollowUpService,
     private readonly auditLogService: AuditLogService,
   ) {}

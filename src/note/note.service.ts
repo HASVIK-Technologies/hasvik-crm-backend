@@ -5,11 +5,13 @@ import {
 } from '@nestjs/common';
 import { Types } from 'mongoose';
 
-import { MongoService } from '../mongo/mongo.service';
+import { MongoService } from '@hasvik-technologies/shared-services/mongo';
+import type { MongoModels } from '../mongo/mongo.models';
 import { CreateNoteDto } from './dto/create-note.dto';
 import { UpdateNoteDto } from './dto/update-note.dto';
 import { Note } from '../mongo/interfaces';
-import { EntityType, NoteEntityType } from '../mongo/enums';
+import { NoteEntityType } from '../mongo/enums';
+import { EntityType } from '@hasvik-technologies/shared-services/mongo';
 import { NoteFilterDto } from './dto/note-filter.dto';
 import { GetBusinessFollowUpNotesQueryDto } from './dto/get-business-followup-notes.dto';
 
@@ -18,7 +20,7 @@ export class NoteService {
   private readonly logger = new Logger(NoteService.name);
 
   constructor(
-    private readonly mongo: MongoService,
+    private readonly mongo: MongoService<MongoModels>,
   ) {}
 
   /**

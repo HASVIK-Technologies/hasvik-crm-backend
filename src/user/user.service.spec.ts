@@ -1,6 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { UserService } from './user.service';
-import { MongoService } from '../mongo/mongo.service';
+import { MongoService } from '@hasvik-technologies/shared-services/mongo';
 
 describe('UserService', () => {
   let service: UserService;
@@ -15,7 +15,7 @@ describe('UserService', () => {
       providers: [
         UserService,
         {
-          provide: MongoService,
+          provide: MongoService<MongoModels>,
           useValue: {
             models: {
               user: { aggregate },

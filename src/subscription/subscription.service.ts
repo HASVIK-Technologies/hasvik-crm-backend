@@ -10,15 +10,17 @@ import { Types } from 'mongoose';
 
 import { CreateSubscriptionDto } from './dto/create-subscription.dto';
 import { RenewSubscriptionDto } from './dto/renew-subscription.dto';
-import { MongoService } from 'src/mongo/mongo.service';
-import { SubscriptionBillingCycle, SubscriptionStatus, UserRole } from '../mongo/enums';
+import { MongoService } from '@hasvik-technologies/shared-services/mongo';
+import type { MongoModels } from '../mongo/mongo.models';
+import { SubscriptionBillingCycle, SubscriptionStatus } from '../mongo/enums';
+import { UserRole } from '@hasvik-technologies/shared-services/mongo';
 import { ISubscription } from 'src/mongo/interfaces/subscription.interface';
 import { ISubscriptionPlanSnapshot } from 'src/mongo/schemas/subscription.schema';
 import { SubscriptionStatusDto } from './dto/subscription-status.dto';
 import moment from 'moment';
 import { AuthenticatedUser } from '../auth/interfaces/authenticated-user.interface';
 import { AuditLogService } from '../audit-log/audit-log.service';
-import { AuditLogAction, EntityType } from '../mongo/enums';
+import { AuditLogAction, EntityType } from '@hasvik-technologies/shared-services/mongo';
 import { GetSubscriptionFilterDto } from './dto/get-subscription-filter.dto';
 
 
@@ -27,7 +29,7 @@ export class SubscriptionService {
   private readonly logger = new Logger(SubscriptionService.name);
 
   constructor(
-    private readonly mongo: MongoService,
+    private readonly mongo: MongoService<MongoModels>,
     private readonly auditLogService: AuditLogService,
   ) {}
 

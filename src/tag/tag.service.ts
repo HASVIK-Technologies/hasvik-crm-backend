@@ -12,9 +12,10 @@ import { CreateTagDto } from './dto/create-tag.dto';
 import { UpdateTagDto } from './dto/update-tag.dto';
 import { QueryTagDto } from './dto/query-tag.dto';
 
-import { MongoService } from 'src/mongo/mongo.service';
+import { MongoService } from '@hasvik-technologies/shared-services/mongo';
+import type { MongoModels } from '../mongo/mongo.models';
 import { TagAutocompleteDto } from './dto/tag-autocomplete.dto';
-import { EntityType } from '../mongo/enums';
+import { EntityType } from '@hasvik-technologies/shared-services/mongo';
 
 export enum TagEntityType {
   USER = 'USER',
@@ -32,7 +33,7 @@ interface TagEntitiesQuery {
 
 @Injectable()
 export class TagService {
-  constructor(private readonly mongo: MongoService) {}
+  constructor(private readonly mongo: MongoService<MongoModels>) {}
 
   /**
    * Generate a URL-friendly tag key.

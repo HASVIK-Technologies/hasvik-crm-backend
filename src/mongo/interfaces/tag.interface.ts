@@ -1,6 +1,6 @@
 
 import { Types } from 'mongoose';
-import { EntityType } from '../enums';
+import { EntityType } from '@hasvik-technologies/shared-services/mongo';
 
 export interface Tag {
   _id: Types.ObjectId;

@@ -1,7 +1,7 @@
 
 import { Schema, Types } from 'mongoose';
 import { Tag } from '../interfaces';
-import { EntityType } from '../enums';
+import { EntityType } from '@hasvik-technologies/shared-services/mongo';
 
 export const TagSchema: Schema<Tag> = new Schema<Tag>(
   {

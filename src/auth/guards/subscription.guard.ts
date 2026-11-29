@@ -7,15 +7,17 @@ import {
   ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
-import { MongoService } from '../../mongo/mongo.service';
+import { MongoService } from '@hasvik-technologies/shared-services/mongo';
+import type { MongoModels } from '../../mongo/mongo.models';
 import moment from 'moment';
-import { UserRole, SubscriptionStatus } from '../../mongo/enums';
+import { SubscriptionStatus } from '../../mongo/enums';
+import { UserRole } from '@hasvik-technologies/shared-services/mongo';
 import { SubscriptionService } from '../../subscription/subscription.service';
 
 @Injectable()
 export class SubscriptionGuard implements CanActivate {
   constructor(
-    private readonly mongo: MongoService, 
+    private readonly mongo: MongoService<MongoModels>, 
     private readonly subscriptionService: SubscriptionService,
   ) {}
 

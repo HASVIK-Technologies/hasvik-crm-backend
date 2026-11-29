@@ -1,7 +1,9 @@
-import mongoose, { Collection,Document,Model, Schema } from 'mongoose';
+import mongoose, { Collection,Document,Model, Schema, Connection } from 'mongoose';
 
-import { AuditLogSchema, BusinessSchema, CategorySchema, FollowUpSchema, NoteSchema, NotificationLogSchema, NotificationTemplateSchema, SubscriptionPlanSchema, RefreshTokenSchema, SubscriptionSchema, TagSchema, TenantSchema, UserSchema } from './schemas';
-import type { AuditLog, Business, Category, FollowUp, ISubscription, ISubscriptionPlan, Note,NotificationLog,NotificationTemplate, RefreshToken, Tag, Tenant, User } from './interfaces';
+import { BusinessSchema, CategorySchema, FollowUpSchema, NoteSchema, SubscriptionPlanSchema, RefreshTokenSchema, SubscriptionSchema, TagSchema, TenantSchema, UserSchema } from './schemas';
+import { AuditLogSchema } from '@hasvik-technologies/shared-services/mongo';
+import type { Business, Category, FollowUp, ISubscription, ISubscriptionPlan, Note, RefreshToken, Tag, Tenant, User } from './interfaces';
+import type { AuditLog } from '@hasvik-technologies/shared-services/mongo';
 
 type SchemaDefinition = {
   key: string;
@@ -40,17 +42,7 @@ const SCHEMAS: SchemaDefinition[] = [
     name: 'Note',
     schema: NoteSchema,
   },
-  {
-    key: 'notificationLog',
-    name: 'NotificationLog',
-    schema: NotificationLogSchema
-  },
-  {
-    key: 'notificationTemplate',
-    name: 'NotificationTemplate',
-    schema: NotificationTemplateSchema
-  },
-  {
+{
     key: 'refreshToken',
     name: 'RefreshToken',
     schema: RefreshTokenSchema,
@@ -83,8 +75,6 @@ export class MongoModels {
   readonly business!: Model<Business>;
   readonly followUp!: Model<FollowUp>;
   readonly category!: Model<Category>;
-  readonly notificationLog!: Model<NotificationLog>;
-  readonly notificationTemplate!: Model<NotificationTemplate>;
   readonly note!: Model<Note>;
   readonly user!: Model<User>;
   readonly refreshToken!: Model<RefreshToken>
@@ -95,13 +85,13 @@ export class MongoModels {
   // Existing MongoDB collection; no Mongoose schema required 
   readonly city!: Collection<Document>;
 
-  constructor() {
+  constructor(connection: Connection = mongoose.connection) {
     for (const item of SCHEMAS) {
       (this as any)[item.key] =
-        mongoose.models[item.name] ??
-        mongoose.model(item.name, item.schema);
+        connection.models[item.name] ??
+        connection.model(item.name, item.schema);
     }
 
-    this.city = mongoose.connection.collection('cities');
+    this.city = connection.collection('cities');
   }
 }

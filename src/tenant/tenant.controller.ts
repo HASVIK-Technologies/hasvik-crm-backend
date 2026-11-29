@@ -25,7 +25,7 @@ import { TenantService } from './tenant.service';
 import { CreateTenantDto } from './dto/create-tenant.dto';
 import { UpdateTenantDto } from './dto/update-tenant.dto';
 import { UpdateTenantStatusDto } from './dto/update-tenant-status.dto';
-import { UserRole } from '../mongo/enums';
+import { UserRole } from '@hasvik-technologies/shared-services/mongo';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { GetTenantFilterDto, TenantKPIsDto } from './dto/get-tenant-filter.dto';

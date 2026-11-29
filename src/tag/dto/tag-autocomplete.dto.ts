@@ -11,7 +11,7 @@ import {
   MaxLength,
   Min,
 } from 'class-validator';
-import { EntityType } from '../../mongo/enums';
+import { EntityType } from '@hasvik-technologies/shared-services/mongo';
 
 export class TagAutocompleteDto {
 

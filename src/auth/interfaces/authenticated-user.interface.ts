@@ -1,9 +1,1 @@
-import { UserRole } from '../../mongo/enums';
-
-export interface AuthenticatedUser {
-  userId: string;
-  fullName: string;
-  tenantId: string;
-  email: string;
-  role: UserRole;
-}
+export * from '@hasvik-technologies/shared-services/auth/interfaces/authenticated-user.interface';

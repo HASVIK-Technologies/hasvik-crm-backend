@@ -5,7 +5,7 @@ import {
   Injectable,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { UserRole } from 'src/mongo/enums';
+import { UserRole } from '@hasvik-technologies/shared-services/mongo';
 
 export const PERMISSIONS_KEY = 'permissions';
 

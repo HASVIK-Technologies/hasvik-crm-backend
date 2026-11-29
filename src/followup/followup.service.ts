@@ -5,7 +5,8 @@ import {
 } from '@nestjs/common';
 import { isObjectIdOrHexString, Types } from 'mongoose';
 
-import { MongoService } from '../mongo/mongo.service';
+import { MongoService } from '@hasvik-technologies/shared-services/mongo';
+import type { MongoModels } from '../mongo/mongo.models';
 import { FollowUp } from '../mongo/interfaces';
 
 import { CreateFollowUpDto } from './dto/create-follow-up.dto';
@@ -16,14 +17,14 @@ import { FollowUpKpiResponse } from './interface/kpis-response';
 import moment from 'moment-timezone';
 import { FollowUpResponse } from './interface/followup-response';
 import { AuditLogService } from '../audit-log/audit-log.service';
-import { AuditLogAction, EntityType } from '../mongo/enums';
+import { AuditLogAction, EntityType } from '@hasvik-technologies/shared-services/mongo';
 
 @Injectable()
 export class FollowUpService {
   private readonly logger = new Logger(FollowUpService.name);
 
   constructor(
-    private readonly mongo: MongoService,
+    private readonly mongo: MongoService<MongoModels>,
     private readonly auditLogService: AuditLogService,
   ) {}
 
