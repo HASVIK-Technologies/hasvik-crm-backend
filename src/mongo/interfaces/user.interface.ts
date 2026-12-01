@@ -1,5 +1,5 @@
 import { Types } from 'mongoose';
-import { UserRole } from '../enums/user-role.enum';
+import { UserRole } from '@hasvik-technologies/shared-services/mongo';
 
 export interface User {
   _id: Types.ObjectId;

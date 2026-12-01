@@ -24,7 +24,7 @@ import { CreateSubscriptionPlanDto } from './dto/create-subscription-plan.dto';
 import { UpdateSubscriptionPlanDto } from './dto/update-subscription-plan.dto';
 import { QuerySubscriptionPlanDto } from './dto/query-subscription-plan.dto';
 import { UpdateSubscriptionPlanStatusDto } from './dto/update-subscription-plan-status.dto';
-import { UserRole } from '../mongo/enums/user-role.enum';
+import { UserRole } from '@hasvik-technologies/shared-services/mongo';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../auth/guards/permissions.guard';

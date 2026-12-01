@@ -10,12 +10,13 @@ import { isValidObjectId, Model } from 'mongoose';
 
 import { CreateTenantDto } from './dto/create-tenant.dto';
 import { UpdateTenantDto } from './dto/update-tenant.dto';
-import { MongoService } from 'src/mongo/mongo.service';
+import { MongoService } from '@hasvik-technologies/shared-services/mongo';
+import type { MongoModels } from '../mongo/mongo.models';
 import { UserService } from 'src/user/user.service';
-import { UIUserRole, UserRole } from 'src/mongo/enums';
+import { UIUserRole, UserRole } from '@hasvik-technologies/shared-services/mongo';
 import { AuthenticatedUser } from '../auth/interfaces/authenticated-user.interface';
 import { AuditLogService } from '../audit-log/audit-log.service';
-import { AuditLogAction, EntityType } from '../mongo/enums';
+import { AuditLogAction, EntityType } from '@hasvik-technologies/shared-services/mongo';
 import { GetTenantFilterDto, TenantKPIsDto } from './dto/get-tenant-filter.dto';
 
 @Injectable()
@@ -24,7 +25,7 @@ export class TenantService {
 
   // to-do
   constructor(
-    private readonly mongo: MongoService,
+    private readonly mongo: MongoService<MongoModels>,
     private readonly userService: UserService,
     private readonly auditLogService: AuditLogService,
   ) {}

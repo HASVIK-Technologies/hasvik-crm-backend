@@ -28,7 +28,7 @@ import { PermissionsGuard } from '../auth/guards/permissions.guard';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
-import { UserRole } from '../mongo/enums/user-role.enum';
+import { UserRole } from '@hasvik-technologies/shared-services/mongo';
 import { GetSubscriptionFilterDto } from './dto/get-subscription-filter.dto';
 
 @ApiTags('Subscriptions')

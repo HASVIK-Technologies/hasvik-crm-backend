@@ -1,7 +1,1 @@
-import { SetMetadata } from '@nestjs/common';
-import { UserRole } from '../../mongo/enums';
-
-export const ROLES_KEY = 'roles';
-
-export const Roles = (...roles: UserRole[]) =>
-  SetMetadata(ROLES_KEY, roles);
+export * from '@hasvik-technologies/shared-services/auth/decorators/roles.decorator';

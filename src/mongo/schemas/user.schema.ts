@@ -1,6 +1,6 @@
 import { Schema } from 'mongoose';
 import { User } from '../interfaces/user.interface';
-import { UserRole } from '../enums/user-role.enum';
+import { UserRole } from '@hasvik-technologies/shared-services/mongo';
 
 export const UserSchema = new Schema<User>(
   {

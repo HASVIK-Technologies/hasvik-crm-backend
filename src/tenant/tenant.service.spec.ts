@@ -1,9 +1,9 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { TenantService } from './tenant.service';
-import { MongoService } from '../mongo/mongo.service';
+import { MongoService } from '@hasvik-technologies/shared-services/mongo';
 import { UserService } from '../user/user.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
-import { UserRole } from '../mongo/enums';
+import { UserRole } from '@hasvik-technologies/shared-services/mongo';
 
 describe('TenantService', () => {
   let service: TenantService;
@@ -21,7 +21,7 @@ describe('TenantService', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         TenantService,
-        { provide: MongoService, useValue: mongo },
+        { provide: MongoService<MongoModels>, useValue: mongo },
         { provide: UserService, useValue: {} },
         { provide: AuditLogService, useValue: {} },
       ],

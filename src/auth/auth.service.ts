@@ -8,7 +8,7 @@ import * as bcrypt from 'bcrypt';
 import { createHash, randomUUID } from 'crypto';
 
 import { LoginDto } from './dto/login.dto';
-import { UserRole } from '../mongo/enums';
+import { UserRole } from '@hasvik-technologies/shared-services/mongo';
 import { UserService } from '../user/user.service';
 import { RefreshTokenService } from '../refresh-token/refresh-token.service';
 import { AuthenticatedUser } from './interfaces/authenticated-user.interface';

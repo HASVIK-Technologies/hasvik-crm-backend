@@ -6,21 +6,22 @@ import {
 } from '@nestjs/common';
 import { Types } from 'mongoose';
 
-import { MongoService } from '../mongo/mongo.service';
+import { MongoService } from '@hasvik-technologies/shared-services/mongo';
+import type { MongoModels } from '../mongo/mongo.models';
 import { Category } from '../mongo/interfaces/category.interface';
 
 import { CreateCategoryDto } from './dto/create-category.dto';
 import { UpdateCategoryDto } from './dto/update-category.dto';
 import { CategoryFilterDto } from './dto/category-filter.dto';
 import { AuditLogService } from '../audit-log/audit-log.service';
-import { AuditLogAction, EntityType } from '../mongo/enums';
+import { AuditLogAction, EntityType } from '@hasvik-technologies/shared-services/mongo';
 
 @Injectable()
 export class CategoryService {
   private readonly logger = new Logger(CategoryService.name);
 
   constructor(
-    private readonly mongo: MongoService,
+    private readonly mongo: MongoService<MongoModels>,
     private readonly auditLogService: AuditLogService,
   ) {}
 

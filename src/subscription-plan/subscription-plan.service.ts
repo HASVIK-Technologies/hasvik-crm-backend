@@ -11,13 +11,14 @@ import { Types } from 'mongoose';
 import { CreateSubscriptionPlanDto } from './dto/create-subscription-plan.dto';
 import { UpdateSubscriptionPlanDto } from './dto/update-subscription-plan.dto';
 import { QuerySubscriptionPlanDto } from './dto/query-subscription-plan.dto';
-import { MongoService } from 'src/mongo/mongo.service';
+import { MongoService } from '@hasvik-technologies/shared-services/mongo';
+import type { MongoModels } from '../mongo/mongo.models';
 
 @Injectable()
 export class SubscriptionPlanService {
   private readonly logger = new Logger(SubscriptionPlanService.name);
 
-  constructor(private readonly mongo: MongoService) {}
+  constructor(private readonly mongo: MongoService<MongoModels>) {}
 
   /**
    * Create a subscription plan.

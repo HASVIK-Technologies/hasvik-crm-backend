@@ -4,7 +4,7 @@ import { Msg91Service } from './providers/msg91.service';
 import { GupshupService } from './providers/gupshup.service';
 import { SmsProvider } from './interfaces/sms.interface';
 import { TwilioService } from './providers/twilio.service';
-import { NotificationChannel } from '../../mongo/enums';
+import { NotificationChannel } from '@hasvik-technologies/shared-services/mongo';
 import { getNotificationDeliveryBlockReason } from '../notification-delivery.guard';
 
 @Injectable()

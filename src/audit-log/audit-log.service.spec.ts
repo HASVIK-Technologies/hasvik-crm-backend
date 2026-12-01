@@ -2,7 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { ConfigService } from '@nestjs/config';
 import { Types } from 'mongoose';
 
-import { MongoService } from '../mongo/mongo.service';
+import { MongoService } from '@hasvik-technologies/shared-services/mongo';
 import { AuditLogService } from './audit-log.service';
 
 describe('AuditLogService', () => {
@@ -33,7 +33,7 @@ describe('AuditLogService', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         AuditLogService,
-        { provide: MongoService, useValue: mongo },
+        { provide: MongoService<MongoModels>, useValue: mongo },
         {
           provide: ConfigService,
           useValue: { get: jest.fn().mockReturnValue('true') },

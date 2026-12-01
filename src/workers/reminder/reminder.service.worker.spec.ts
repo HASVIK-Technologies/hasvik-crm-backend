@@ -1,127 +1,75 @@
-import { Business, FollowUp } from '../../mongo/interfaces';
-import {
-  FollowUpStatus,
-  FollowUpType,
-  NotificationCategory,
-  NotificationChannel,
-} from '../../mongo/enums';
-import { MongoService } from '../../mongo/mongo.service';
-import { Types } from 'mongoose';
+import axios from 'axios';
 import { ConfigService } from '@nestjs/config';
-import { NotificationService } from '../../notification/notification.service';
-import { ReminderServiceWorker } from './reminder.service.worker';
-
-describe('ReminderServiceWorker', () => {
+import { NotificationRestClient } from './notification-rest.client';
+jest.mock('axios');
+describe('NotificationRestClient', () => {
   beforeEach(() => {
-    jest.useFakeTimers().setSystemTime(new Date('2026-01-01T12:00:15.000Z'));
+    jest.clearAllMocks();
   });
 
-  afterEach(() => {
-    jest.useRealTimers();
-  });
-
-  it('sends a WhatsApp reminder for a follow-up in the next five minutes', async () => {
-    const followUp = {
-      _id: new Types.ObjectId(),
-      tenantId: new Types.ObjectId(),
-      assignedTo: {
-        fullName: 'Anil Kashyap',
-        phoneNumber: '+919876543210',
+  const config = {
+    get: (key: string) =>
+      (
+        ({
+          NOTIFICATION_SERVICE_URL: 'https://notifications.example',
+          NOTIFICATION_SERVICE_TOKEN: 'test-token',
+        }) as Record<string, string>
+      )[key],
+  } as ConfigService;
+  it('submits reminders as an authenticated batch', async () => {
+    const response = { results: [{ index: 0, ok: true, id: 'n1' }] };
+    (axios.post as jest.Mock).mockResolvedValue({ data: response });
+    const input = [
+      {
+        tenantId: '507f1f77bcf86cd799439011',
+        channel: 'whatsapp' as const,
+        category: 'reminder' as const,
+        recipient: '919999999999',
+        templateCode: 'REMINDER',
+        variables: {},
+        idempotencyKey: 'test-key',
       },
-      type: FollowUpType.CALL,
-      scheduledAt: new Date('2026-01-01T12:00:30.000Z'),
-      reminderInMinutes: 0,
-      status: FollowUpStatus.SCHEDULED,
-      createdBy: new Types.ObjectId(),
-      createdAt: new Date('2026-01-01T11:00:00.000Z'),
-      updatedAt: new Date('2026-01-01T11:00:00.000Z'),
-      businessId: {
-        name: 'Acme',
-        whatsappNumbers: [
-          { number: '+10000000000', name: 'Acme contact', isPrimary: true },
-        ],
-        phoneNumbers: [],
-      } satisfies Pick<Business, 'name' | 'phoneNumbers' | 'whatsappNumbers'>,
-    } satisfies Omit<FollowUp, 'businessId' | 'assignedTo'> & {
-      businessId: Pick<
-        Business,
-        'name' | 'phoneNumbers' | 'whatsappNumbers'
-      >;
-      assignedTo: { fullName: string; phoneNumber: string };
-    };
-    const exec = jest.fn().mockResolvedValue([followUp]);
-    const query = { exec, populate: jest.fn() };
-    query.populate.mockReturnValue(query);
-    const find = jest.fn().mockReturnValue(query);
-    const mongo = {
-      models: { followUp: { find } },
-    } as unknown as MongoService;
-    const sendNotification = jest.fn().mockResolvedValue(undefined);
-    const notificationService = {
-      sendNotification,
-    } as unknown as NotificationService;
-    const configService = {
-      get: jest.fn().mockReturnValue(undefined),
-    } as unknown as ConfigService;
-    const worker = new ReminderServiceWorker(
-      mongo,
-      notificationService,
-      configService,
-    );
-
-    await worker.checkReminders();
-
-    expect(find).toHaveBeenCalledWith(
+    ];
+    await expect(
+      new NotificationRestClient(config).sendBulk(input),
+    ).resolves.toEqual(response.results);
+    expect(axios.post).toHaveBeenCalledWith(
+      'https://notifications.example/internal/v1/notifications/bulk',
+      { notifications: input },
       expect.objectContaining({
-        status: FollowUpStatus.SCHEDULED,
-        reminderInMinutes: { $gte: 0 },
-        $expr: {
-          $and: [
-            {
-              $gte: [
-                {
-                  $subtract: [
-                    '$scheduledAt',
-                    { $multiply: ['$reminderInMinutes', 60_000] },
-                  ],
-                },
-                new Date('2026-01-01T12:00:00.000Z'),
-              ],
-            },
-            {
-              $lt: [
-                {
-                  $subtract: [
-                    '$scheduledAt',
-                    { $multiply: ['$reminderInMinutes', 60_000] },
-                  ],
-                },
-                new Date('2026-01-01T12:05:00.000Z'),
-              ],
-            },
-          ],
-        },
+        headers: { Authorization: 'Bearer test-token' },
       }),
     );
-    expect(sendNotification).toHaveBeenCalledWith({
-      channel: NotificationChannel.WHATSAPP,
-      category: NotificationCategory.REMINDER,
-      recipient: '+919876543210',
-      templateCode: 'BUSINESS_FOLLOWUP_WITH_IMAGE',
-      variables: {
-        headerImageUrl:
-          'https://hasvik.s3.ap-south-1.amazonaws.com/crm/logo/hasvik-reminder.jpeg',
-        customerName: 'Acme contact',
-        businessName: 'HASVIK Tech',
-        businessDisplayName: 'Acme',
-        contactPerson: 'Acme contact',
-        phoneNumber: '+10000000000',
-        followUpDate: '01 Jan 2026',
-        followUpTime: '12:00 PM',
-        purpose: 'call',
-        assignedTo: 'Anil Kashyap',
-      },
-      idempotencyKey: `follow-up-reminder:${followUp._id.toString()}:${followUp.scheduledAt.getTime()}`,
-    });
+  });
+  it('does not call the notification service when its circuit breaker is true', async () => {
+    const disabledConfig = {
+      get: (key: string) =>
+        key === 'CB_NOTIFICATION_SERVICE'
+          ? ' true '
+          : config.get(key),
+    } as ConfigService;
+
+    await expect(
+      new NotificationRestClient(disabledConfig).sendBulk([]),
+    ).rejects.toThrow(
+      'Notification service is disabled by CB_NOTIFICATION_SERVICE',
+    );
+    expect(axios.post).not.toHaveBeenCalled();
+  });
+  it('rejects incomplete bulk responses so requests can retry', async () => {
+    (axios.post as jest.Mock).mockResolvedValue({ data: { results: [] } });
+    await expect(
+      new NotificationRestClient(config).sendBulk([
+        {
+          tenantId: '507f1f77bcf86cd799439011',
+          channel: 'whatsapp',
+          category: 'reminder',
+          recipient: '919999999999',
+          templateCode: 'REMINDER',
+          variables: {},
+          idempotencyKey: 'test-key',
+        },
+      ]),
+    ).rejects.toThrow('Incomplete');
   });
 });

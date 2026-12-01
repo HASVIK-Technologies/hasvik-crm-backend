@@ -7,7 +7,8 @@ import {
 import { isObjectIdOrHexString } from 'mongoose';
 import * as bcrypt from 'bcrypt';
 
-import { MongoService } from '../mongo/mongo.service';
+import { MongoService } from '@hasvik-technologies/shared-services/mongo';
+import type { MongoModels } from '../mongo/mongo.models';
 import { User, UserResponse } from '../mongo/interfaces';
 
 import { CreateUserDto } from './dto/create-user.dto';
@@ -15,14 +16,14 @@ import { UpdateUserDto } from './dto/update-user.dto';
 import { UserFilterDto, UserKPIsDto } from './dto/get-user-filter.dto';
 import { UserWithTenantInfo } from '../auth/interfaces/user-with-tenant-info.interface';
 import { AuthenticatedUser } from '../auth/interfaces/authenticated-user.interface';
-import { UserRole } from '../mongo/enums/user-role.enum';
+import { UserRole } from '@hasvik-technologies/shared-services/mongo';
 
 @Injectable()
 export class UserService {
   private readonly logger = new Logger(UserService.name);
 
   constructor(
-    private readonly mongo: MongoService,
+    private readonly mongo: MongoService<MongoModels>,
   ) {}
 
   // CREATE USER

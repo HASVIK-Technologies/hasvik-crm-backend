@@ -6,7 +6,7 @@ import { PassportStrategy } from '@nestjs/passport';
 import { Strategy } from 'passport-jwt';
 import { Request } from 'express';
 
-import { UserRole } from '../../mongo/enums';
+import { UserRole } from '@hasvik-technologies/shared-services/mongo';
 
 interface RefreshTokenPayload {
   tenantId: string;
