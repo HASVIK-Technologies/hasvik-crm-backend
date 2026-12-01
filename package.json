@@ -22,7 +22,6 @@
     "verify-env": "node verify-env.js"
   },
   "dependencies": {
-    "@hasvik-technologies/shared-services": "0.2.0",
     "@nestjs/common": "^11.0.1",
     "@nestjs/config": "^4.0.4",
     "@nestjs/core": "^11.0.1",
@@ -50,7 +49,8 @@
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1",
     "swagger-ui-express": "^5.0.1",
-    "uuid": "^14.0.0"
+    "uuid": "^14.0.0",
+    "@hasvik-technologies/shared-services": "0.3.0"
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3.2.0",

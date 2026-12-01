@@ -8,9 +8,9 @@ export class ReminderControllerWorker {
 
   constructor(private readonly reminderService: ReminderServiceWorker) {}
 
-  @Cron(CronExpression.EVERY_MINUTE)
+  @Cron(CronExpression.EVERY_5_MINUTES)
   async checkReminders(): Promise<void> {
-    this.logger.log('Checking reminders...CB_NOTIFICATION_SERVICE' + process.env.CB_NOTIFICATION_SERVICE);
+    this.logger.log('Checking reminders...');
     await this.reminderService.checkReminders();
   }
 }

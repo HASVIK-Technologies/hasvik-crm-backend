@@ -1,11 +1,10 @@
+import { CrmNotificationModule } from './notification/crm-notification.module';
 import { Module } from '@nestjs/common';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { MongoModule } from '@hasvik-technologies/shared-services/mongo';
-
-import { ConfigModule, ConfigService } from '@nestjs/config';
 import { MongoModels } from './mongo/mongo.models';
-
+import { ConfigModule, ConfigService } from '@nestjs/config';
 import { BusinessModule } from './business/business.module';
 import { FollowupModule } from './followup/followup.module';
 import { CategoryModule } from './category/category.module';
@@ -25,9 +24,9 @@ import { TagModule } from './tag/tag.module';
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
-      //envFilePath: process.env.STAGE === 'local' ?  ['.env.local', '.env']: ['.env'],
-      envFilePath: ['.env'],
+      envFilePath: process.env.STAGE === 'local' ? ['.env.local', '.env'] : ['.env'],
     }),
+
     ScheduleModule.forRoot(),
     MongoModule.forRootAsync<MongoModels>({
       imports: [ConfigModule],
@@ -40,6 +39,7 @@ import { TagModule } from './tag/tag.module';
         initializeModels: false,
       }),
     }),
+    CrmNotificationModule,
     BusinessModule,
     FollowupModule,
     CategoryModule,
