@@ -18,6 +18,7 @@ import { AuthenticatedUser } from '../auth/interfaces/authenticated-user.interfa
 import { AuditLogService } from '../audit-log/audit-log.service';
 import { AuditLogAction, EntityType } from '@hasvik-technologies/shared-services/mongo';
 import { GetTenantFilterDto, TenantKPIsDto } from './dto/get-tenant-filter.dto';
+import { CrmNotificationService } from '../notification/crm-notification.service';
 
 @Injectable()
 export class TenantService {
@@ -28,6 +29,7 @@ export class TenantService {
     private readonly mongo: MongoService<MongoModels>,
     private readonly userService: UserService,
     private readonly auditLogService: AuditLogService,
+    private readonly crmNotificationService: CrmNotificationService,
   ) {}
 
   async create(dto: CreateTenantDto) {
@@ -71,6 +73,15 @@ export class TenantService {
         );
       }
           
+      // Step 4: Send immediate welcome email
+      if (contactEmail) {
+        await this.sendWelcomeEmail(
+          tenant._id.toString(),
+          contactEmail,
+          fullName,
+        );
+      }
+    
       return tenant;
     } catch (error) {
       throw error;
@@ -259,6 +270,44 @@ export class TenantService {
   private validateObjectId(id: string): void {
     if (!isValidObjectId(id)) {
       throw new BadRequestException('Invalid tenant ID');
+    }
+  }
+
+  private async sendWelcomeEmail(
+    tenantId: string,
+    email: string,
+    fullName: string,
+  ): Promise<void> {
+    try {
+      const response =
+        await this.crmNotificationService.sendImmediate({
+          tenantId,
+          channel: 'email',
+          category: 'transactional',
+          recipient: email,
+          templateCode: 'WELCOME',
+
+          variables: {
+            customerName: fullName,
+            appName: 'HASVIK CRM',
+          },
+
+          idempotencyKey: `tenant-welcome-email-${tenantId}`,
+
+          metadata: {
+            source: 'tenant-service',
+            event: 'TENANT_CREATED',
+          },
+        });
+
+      this.logger.log(
+        `Welcome notification for tenant ${tenantId}: ` +
+        `status=${response.status}, id=${response.id}`,
+      );
+    } catch (error) {
+      this.logger.error(
+        `Welcome email request failed for tenant ${tenantId}`,
+      );
     }
   }
 }
