@@ -1,3 +1,5 @@
+import { Optional } from '@nestjs/common';
+import { CrmNotificationService } from '../notification/crm-notification.service';
 import {
   Injectable,
   Logger,
@@ -26,6 +28,7 @@ export class FollowUpService {
   constructor(
     private readonly mongo: MongoService<MongoModels>,
     private readonly auditLogService: AuditLogService,
+    @Optional() private readonly notifications?: CrmNotificationService,
   ) {}
 
   // CREATE FOLLOW-UP
@@ -131,6 +134,11 @@ export class FollowUpService {
       details: { newData: { ...followUpData, createdBy: userId } },
     });
 
+    if(process.env.CB_PUSH==='false' && data.assignedTo && this.notifications) {
+      try { const target=await this.mongo.models.user.findOne({_id:data.assignedTo,tenantId,isActive:true}).select('_id').lean();
+        if(target) await this.notifications.sendScheduled({tenantId,recipient:String(target._id),channel:'push',category:'transactional',templateCode:'FOLLOWUP_ASSIGNED',variables:{title:'Followup assigned',body:'A new followup has been assigned to you.'},idempotencyKey:`followup-assigned:${savedFollowUp._id}:${target._id}`});
+      } catch { this.logger.warn('Unable to queue assignment notification'); }
+    }
     return this.mapFollowUpResponse(
       savedFollowUp.toObject(),
     );
@@ -293,9 +301,9 @@ export class FollowUpService {
       },
       // Sort
       {
-        $sort: {
-          scheduledAt: 1,
-        },
+        $sort: isCalendarView
+          ? { scheduledAt: 1, _id: 1 }
+          : { createdAt: -1, _id: -1 },
       },
     ];
 
@@ -355,7 +363,8 @@ export class FollowUpService {
         // 5. Sort follow-ups
         {
           $sort: {
-            scheduledAt: -1,
+            createdAt: -1,
+            _id: -1,
           },
         },
               // 4. Populate tags
@@ -622,7 +631,8 @@ export class FollowUpService {
         // 5. Sort follow-ups
         {
           $sort: {
-            scheduledAt: 1,
+            createdAt: -1,
+            _id: -1,
           },
         },
       ]).exec();

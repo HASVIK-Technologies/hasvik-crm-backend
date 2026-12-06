@@ -63,24 +63,24 @@ export class CategoryFilterDto {
   limit?: number = 10;
 
   @ApiPropertyOptional({
-    example: 'name',
+    example: 'createdAt',
     description: 'Field used for sorting',
     enum: ['name', 'createdAt', 'updatedAt'],
-    default: 'name',
+    default: 'createdAt',
   })
   @IsOptional()
   @IsString()
   @IsIn(['name', 'createdAt', 'updatedAt'])
-  sortBy?: string = 'name';
+  sortBy?: string = 'createdAt';
 
   @ApiPropertyOptional({
-    example: 'asc',
+    example: 'desc',
     description: 'Sort direction',
     enum: ['asc', 'desc'],
-    default: 'asc',
+    default: 'desc',
   })
   @IsOptional()
   @IsString()
   @IsIn(['asc', 'desc'])
-  sortOrder?: 'asc' | 'desc' = 'asc';
+  sortOrder?: 'asc' | 'desc' = 'desc';
 }

@@ -1,3 +1,5 @@
+import { Optional } from '@nestjs/common';
+import { CrmNotificationService } from '../notification/crm-notification.service';
 import {
   Injectable,
   ConflictException,
@@ -35,6 +37,7 @@ export class BusinessService {
     private readonly mongo: MongoService<MongoModels>,
     private readonly followUpService: FollowUpService,
     private readonly auditLogService: AuditLogService,
+    @Optional() private readonly notifications?: CrmNotificationService,
   ) {}
 
   // CREATE BUSINESS
@@ -120,6 +123,11 @@ export class BusinessService {
       );
     }
 
+    if(process.env.CB_PUSH==='false' && businessData.assignedTo && this.notifications) {
+      try { const target=await this.mongo.models.user.findOne({_id:businessData.assignedTo,tenantId,isActive:true}).select('_id').lean();
+        if(target) await this.notifications.sendScheduled({tenantId,recipient:String(target._id),channel:'push',category:'transactional',templateCode:'BUSINESS_ASSIGNED',variables:{title:'Business assigned',body:'A new business has been assigned to you.'},idempotencyKey:`business-assigned:${createdBusiness._id}:${target._id}`});
+      } catch { this.logger.warn('Unable to queue assignment notification'); }
+    }
     const businessResponse = this.mapBusinessResponse(
       createdBusiness.toObject(),
     );
@@ -725,11 +733,10 @@ export class BusinessService {
     total: number;
   }> {
 
-    // const {sortBy} = query;
-    // const sort = {
-    //     [sortBy.startsWith('-') ? sortBy.slice(1) : sortBy]:
-    //       sortBy.startsWith('-') ? -1 : 1,
-    //   }
+    const sortBy = query.sortBy || '-createdAt';
+    const direction = sortBy.startsWith('-') ? -1 : 1;
+    const field = sortBy.startsWith('-') ? sortBy.slice(1) : sortBy;
+    const sort = { [field]: direction, _id: direction };
     const page = query.page !== undefined ? Number(query.page) : 1;
     const limit = query.limit !== undefined ? Number(query.limit) : 10;
 
@@ -746,9 +753,7 @@ export class BusinessService {
         },
 
         // 2. Sort before pagination
-        // {
-        //   $sort: { "createdAt": -1 };,
-        // },
+        { $sort: sort },
 
         // 3. Pagination
         {

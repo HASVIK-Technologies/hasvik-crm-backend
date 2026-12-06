@@ -107,7 +107,7 @@ export class BusinessFilterDto {
   })
   @IsOptional()
   @IsString()
-  sortBy?: string;
+  sortBy?: string = '-createdAt';
 }
 
 export class BusinessKPIsDto extends OmitType(

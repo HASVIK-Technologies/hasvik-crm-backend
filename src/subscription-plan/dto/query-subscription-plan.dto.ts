@@ -73,5 +73,5 @@ export class QuerySubscriptionPlanDto {
   })
   @IsOptional()
   @IsString()
-  sortBy?: string;
+  sortBy?: string = '-createdAt';
 }
