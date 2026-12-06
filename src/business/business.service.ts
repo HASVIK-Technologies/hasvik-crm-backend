@@ -125,7 +125,7 @@ export class BusinessService {
 
     if(process.env.CB_PUSH==='false' && businessData.assignedTo && this.notifications) {
       try { const target=await this.mongo.models.user.findOne({_id:businessData.assignedTo,tenantId,isActive:true}).select('_id').lean();
-        if(target) await this.notifications.sendImmediate({tenantId,recipient:String(target._id),channel:'push',category:'transactional',templateCode:'BUSINESS_ASSIGNED',variables:{title:'Business assigned',body:'A new business has been assigned to you.'},idempotencyKey:`business-assigned:${createdBusiness._id}:${target._id}`});
+        if(target) await this.notifications.sendImmediate({tenantId,recipient:String(target._id),channel:'push',category:'transactional',templateCode:'BUSINESS_ASSIGNED',variables:{title:'Lead assigned',body:'A new lead has been assigned to you.',businessName:createdBusiness.name,actionUrl:`/businesses/${createdBusiness._id}`},idempotencyKey:`business-assigned:${createdBusiness._id}:${target._id}`});
       } catch { this.logger.warn('Unable to send assignment notification'); }
     }
     const businessResponse = this.mapBusinessResponse(
@@ -455,7 +455,7 @@ export class BusinessService {
 
     if (dto.assignedTo && String(existingBusiness.assignedTo ?? '') !== String(dto.assignedTo)) {
       await this.sendLifecyclePush(tenantId, dto.assignedTo, id,
-        'BUSINESS_REASSIGNED', 'Business reassigned', 'A business has been assigned to you.', business.updatedAt);
+        'BUSINESS_REASSIGNED', 'Lead reassigned', 'A lead has been assigned to you.', business.updatedAt);
     }
 
     return this.mapBusinessResponse(business);
@@ -1047,9 +1047,10 @@ export class BusinessService {
     try {
       const target = await this.mongo.models.user.findOne({ _id: recipient, tenantId, isActive: true }).select('_id').lean();
       if (!target) return;
+      const lead = await this.mongo.models.business.findOne({_id: entityId, tenantId}).select('name').lean();
       await this.notifications.sendImmediate({
         tenantId, recipient, channel: 'push', category: 'transactional',
-        templateCode: event, variables: { title, body },
+        templateCode: event, variables: { title, body, businessName: lead?.name ?? '', actionUrl: `/businesses/${entityId}` },
         idempotencyKey: `${event}:${entityId}:${recipient}:${new Date(revision).getTime()}`,
       });
     } catch {
