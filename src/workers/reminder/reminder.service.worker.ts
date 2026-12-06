@@ -20,7 +20,7 @@ const DEFAULT_REMINDER_HEADER_IMAGE_URL =
 const DEFAULT_REMINDER_BUSINESS_NAME = 'HASVIK Tech';
 type ReminderBusiness = Pick<
   Business,
-  'name' | 'phoneNumbers' | 'whatsappNumbers'
+  '_id' | 'name' | 'phoneNumbers' | 'whatsappNumbers'
 >;
 type FollowUpWithBusiness = Omit<FollowUp, 'businessId' | 'assignedTo'> & {
   businessId: ReminderBusiness | null;
@@ -101,7 +101,7 @@ export class ReminderServiceWorker {
       })
       .populate<{ businessId: ReminderBusiness | null }>(
         'businessId',
-        'name phoneNumbers whatsappNumbers',
+        '_id name phoneNumbers whatsappNumbers',
       )
       .populate<{
         assignedTo: { _id: Types.ObjectId; fullName: string; phoneNumber?: string } | null;
@@ -111,7 +111,7 @@ export class ReminderServiceWorker {
     for (const followUp of followUps) {
       const payloads:NotificationRequest[]=[];
       const whatsapp=this.buildPayload(followUp);if(whatsapp)payloads.push(whatsapp);
-      if(this.configService.get('CB_PUSH')==='false' && followUp.assignedTo?._id && followUp.businessId && await this.mongo.models.user.exists({_id:followUp.assignedTo._id,tenantId:followUp.tenantId,isActive:true})){payloads.push({tenantId:String(followUp.tenantId),recipient:String(followUp.assignedTo._id),channel:'push',deliveryMode:'immediate',category:'reminder',templateCode:'FOLLOWUP_REMINDER',variables:{title:'Follow-up reminder',body:`Your scheduled follow-up is due.`},idempotencyKey:`follow-up-push:${followUp._id}:${followUp.scheduledAt.getTime()}:${followUp.assignedTo._id}`});}
+      if(this.configService.get('CB_PUSH')==='false' && followUp.assignedTo?._id && followUp.businessId && await this.mongo.models.user.exists({_id:followUp.assignedTo._id,tenantId:followUp.tenantId,isActive:true})){payloads.push({tenantId:String(followUp.tenantId),recipient:String(followUp.assignedTo._id),channel:'push',deliveryMode:'immediate',category:'reminder',templateCode:'FOLLOWUP_REMINDER',variables:{title:'Follow-up reminder',body:`Your scheduled follow-up is due.`,businessName:(await this.mongo.models.business.findOne({_id:followUp.businessId._id,tenantId:followUp.tenantId}).select('name').lean())?.name ?? '',actionUrl:`/follow-ups/${followUp._id}`},idempotencyKey:`follow-up-push:${followUp._id}:${followUp.scheduledAt.getTime()}:${followUp.assignedTo._id}`});}
       for(const payload of payloads){
       await this.outbox().updateOne(
         { idempotencyKey: payload.idempotencyKey },
@@ -134,8 +134,8 @@ export class ReminderServiceWorker {
   private async collectOverduePush():Promise<void>{
     if(this.configService.get('CB_PUSH')!=='false')return;
     const now=new Date();const earliest=new Date(now.getTime()-86400000*Math.max(1,Number(this.configService.get('REMINDER_LOOKBACK_DAYS')||30)));
-    const cursor=this.mongo.models.followUp.find({status:{$in:[FollowUpStatus.SCHEDULED,FollowUpStatus.OVERDUE]},scheduledAt:{$lt:now,$gte:earliest}}).select('_id tenantId assignedTo scheduledAt').lean().cursor();
-    for await(const followUp of cursor){if(!await this.mongo.models.user.exists({_id:followUp.assignedTo,tenantId:followUp.tenantId,isActive:true}))continue;const payload:NotificationRequest={tenantId:String(followUp.tenantId),recipient:String(followUp.assignedTo),channel:'push',deliveryMode:'immediate',category:'reminder',templateCode:'FOLLOWUP_OVERDUE',variables:{title:'Follow-up overdue',body:'A scheduled follow-up is overdue.'},idempotencyKey:`follow-up-overdue:${followUp._id}:${followUp.scheduledAt.getTime()}:${followUp.assignedTo}`};await this.outbox().updateOne({idempotencyKey:payload.idempotencyKey},{$setOnInsert:{tenantId:followUp.tenantId,followUpId:followUp._id,payload,status:'pending',attempts:0,nextAttemptAt:now}},{upsert:true});}
+    const cursor=this.mongo.models.followUp.find({status:{$in:[FollowUpStatus.SCHEDULED,FollowUpStatus.OVERDUE]},scheduledAt:{$lt:now,$gte:earliest}}).select('_id tenantId assignedTo scheduledAt businessId').lean().cursor();
+    for await(const followUp of cursor){if(!await this.mongo.models.user.exists({_id:followUp.assignedTo,tenantId:followUp.tenantId,isActive:true}))continue;const payload:NotificationRequest={tenantId:String(followUp.tenantId),recipient:String(followUp.assignedTo),channel:'push',deliveryMode:'immediate',category:'reminder',templateCode:'FOLLOWUP_OVERDUE',variables:{title:'Follow-up overdue',body:'A scheduled follow-up is overdue.',businessName:(await this.mongo.models.business.findOne({_id:followUp.businessId,tenantId:followUp.tenantId}).select('name').lean())?.name ?? '',actionUrl:`/follow-ups/${followUp._id}`},idempotencyKey:`follow-up-overdue:${followUp._id}:${followUp.scheduledAt.getTime()}:${followUp.assignedTo}`};await this.outbox().updateOne({idempotencyKey:payload.idempotencyKey},{$setOnInsert:{tenantId:followUp.tenantId,followUpId:followUp._id,payload,status:'pending',attempts:0,nextAttemptAt:now}},{upsert:true});}
   }
 
   private buildPayload(followUp: FollowUpWithBusiness): ReminderRequest | null {

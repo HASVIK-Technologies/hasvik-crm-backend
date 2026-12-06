@@ -136,7 +136,7 @@ export class FollowUpService {
 
     if(process.env.CB_PUSH==='false' && data.assignedTo && this.notifications) {
       try { const target=await this.mongo.models.user.findOne({_id:data.assignedTo,tenantId,isActive:true}).select('_id').lean();
-        if(target) await this.notifications.sendImmediate({tenantId,recipient:String(target._id),channel:'push',category:'transactional',templateCode:'FOLLOWUP_ASSIGNED',variables:{title:'Followup assigned',body:'A new followup has been assigned to you.'},idempotencyKey:`followup-assigned:${savedFollowUp._id}:${target._id}`});
+        if(target) await this.notifications.sendImmediate({tenantId,recipient:String(target._id),channel:'push',category:'transactional',templateCode:'FOLLOWUP_ASSIGNED',variables:{title:'Follow-up assigned',body:'A new follow-up has been assigned to you.',businessName:(await this.mongo.models.business.findOne({_id:data.businessId,tenantId}).select('name').lean())?.name ?? '',actionUrl:`/follow-ups/${savedFollowUp._id}`},idempotencyKey:`followup-assigned:${savedFollowUp._id}:${target._id}`});
       } catch { this.logger.warn('Unable to send assignment notification'); }
     }
     return this.mapFollowUpResponse(
@@ -957,9 +957,11 @@ export class FollowUpService {
     try {
       const target = await this.mongo.models.user.findOne({ _id: recipient, tenantId, isActive: true }).select('_id').lean();
       if (!target) return;
+      const entity = await this.mongo.models.followUp.findOne({_id: entityId, tenantId}).select('businessId').lean();
+      const lead = entity ? await this.mongo.models.business.findOne({_id: entity.businessId, tenantId}).select('name').lean() : null;
       await this.notifications.sendImmediate({
         tenantId, recipient, channel: 'push', category: 'transactional',
-        templateCode: event, variables: { title, body },
+        templateCode: event, variables: { title, body, businessName: lead?.name ?? '', actionUrl: `/follow-ups/${entityId}` },
         idempotencyKey: `${event}:${entityId}:${recipient}:${new Date(revision).getTime()}`,
       });
     } catch {
