@@ -125,8 +125,8 @@ export class BusinessService {
 
     if(process.env.CB_PUSH==='false' && businessData.assignedTo && this.notifications) {
       try { const target=await this.mongo.models.user.findOne({_id:businessData.assignedTo,tenantId,isActive:true}).select('_id').lean();
-        if(target) await this.notifications.sendScheduled({tenantId,recipient:String(target._id),channel:'push',category:'transactional',templateCode:'BUSINESS_ASSIGNED',variables:{title:'Business assigned',body:'A new business has been assigned to you.'},idempotencyKey:`business-assigned:${createdBusiness._id}:${target._id}`});
-      } catch { this.logger.warn('Unable to queue assignment notification'); }
+        if(target) await this.notifications.sendImmediate({tenantId,recipient:String(target._id),channel:'push',category:'transactional',templateCode:'BUSINESS_ASSIGNED',variables:{title:'Business assigned',body:'A new business has been assigned to you.'},idempotencyKey:`business-assigned:${createdBusiness._id}:${target._id}`});
+      } catch { this.logger.warn('Unable to send assignment notification'); }
     }
     const businessResponse = this.mapBusinessResponse(
       createdBusiness.toObject(),
@@ -452,6 +452,11 @@ export class BusinessService {
       message: 'Business updated',
       details: { changedFields },
     });
+
+    if (dto.assignedTo && String(existingBusiness.assignedTo ?? '') !== String(dto.assignedTo)) {
+      await this.sendLifecyclePush(tenantId, dto.assignedTo, id,
+        'BUSINESS_REASSIGNED', 'Business reassigned', 'A business has been assigned to you.', business.updatedAt);
+    }
 
     return this.mapBusinessResponse(business);
   }
@@ -1032,6 +1037,24 @@ export class BusinessService {
     }
 
     return filter;
+  }
+
+  private async sendLifecyclePush(
+    tenantId: string, recipient: string, entityId: string,
+    event: string, title: string, body: string, revision: Date,
+  ): Promise<void> {
+    if (process.env.CB_PUSH !== 'false' || !recipient || !this.notifications) return;
+    try {
+      const target = await this.mongo.models.user.findOne({ _id: recipient, tenantId, isActive: true }).select('_id').lean();
+      if (!target) return;
+      await this.notifications.sendImmediate({
+        tenantId, recipient, channel: 'push', category: 'transactional',
+        templateCode: event, variables: { title, body },
+        idempotencyKey: `${event}:${entityId}:${recipient}:${new Date(revision).getTime()}`,
+      });
+    } catch {
+      this.logger.warn(`Unable to send ${event} notification for ${entityId}`);
+    }
   }
 
   private mapBusinessResponse(business: any): BusinessResponse {
