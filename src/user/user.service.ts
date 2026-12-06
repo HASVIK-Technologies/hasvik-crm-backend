@@ -180,8 +180,8 @@ export class UserService {
       isActive,
       page = 1,
       limit = 10,
-      sortBy = 'fullName',
-      sortOrder = 'asc',
+      sortBy = 'createdAt',
+      sortOrder = 'desc',
     } = query;
 
     this.logger.log(
@@ -202,7 +202,7 @@ export class UserService {
         this.mongo.models.user
           .find(filter)
           .select('-password')
-          .sort(sort)
+          .sort({ ...sort, _id: sort._id ?? -1 })
           .skip(skip)
           .limit(limit)
           .populate([

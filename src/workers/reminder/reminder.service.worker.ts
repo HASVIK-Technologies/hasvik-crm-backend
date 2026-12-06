@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import moment from 'moment-timezone';
@@ -9,6 +10,7 @@ import type { MongoModels } from '../../mongo/mongo.models';
 import { ReminderOutboxSchema } from './reminder-outbox.schema';
 import {
   NotificationRestClient,
+  NotificationRequest,
   ReminderRequest,
 } from './notification-rest.client';
 
@@ -22,14 +24,14 @@ type ReminderBusiness = Pick<
 >;
 type FollowUpWithBusiness = Omit<FollowUp, 'businessId' | 'assignedTo'> & {
   businessId: ReminderBusiness | null;
-  assignedTo: { fullName: string; phoneNumber?: string } | null;
+  assignedTo: { _id: Types.ObjectId; fullName: string; phoneNumber?: string } | null;
 };
 interface OutboxRecord {
   _id: Types.ObjectId;
   tenantId: Types.ObjectId;
   followUpId: Types.ObjectId;
   idempotencyKey: string;
-  payload: ReminderRequest;
+  payload: NotificationRequest;
   status: string;
   attempts: number;
   nextAttemptAt: Date;
@@ -54,16 +56,23 @@ export class ReminderServiceWorker {
   }
 
   async checkReminders(): Promise<void> {
+    if(this.configService.get('REMINDER_WORKER_ENABLED','true')==='false') return;
     if (this.isRunning) {
       this.logger.warn('Previous reminder run still active');
       return;
     }
     this.isRunning = true;
+    const owner=randomUUID();
+    const locks=mongoose.connection.collection('worker_locks');
+    let acquired=false;
     try {
+      try {const result=await locks.updateOne({_id:'crm-reminders' as any,$or:[{until:{$lte:new Date()}},{until:{$exists:false}}]},{$set:{owner,until:new Date(Date.now()+300000)}},{upsert:true});acquired=!!(result.modifiedCount||result.upsertedCount);}catch(e){if((e as {code?:number}).code!==11000)throw e;}
+      if(!acquired)return;
       await this.collectDueReminders();
+      await this.collectOverduePush();
       await this.flushOutbox();
     } finally {
-      this.isRunning = false;
+      try {if(acquired)await locks.deleteOne({_id:'crm-reminders' as any,owner});}finally{this.isRunning = false;}
     }
   }
 
@@ -95,13 +104,15 @@ export class ReminderServiceWorker {
         'name phoneNumbers whatsappNumbers',
       )
       .populate<{
-        assignedTo: { fullName: string; phoneNumber?: string } | null;
+        assignedTo: { _id: Types.ObjectId; fullName: string; phoneNumber?: string } | null;
       }>('assignedTo', 'fullName phoneNumber')
       .exec()) as FollowUpWithBusiness[];
 
     for (const followUp of followUps) {
-      const payload = this.buildPayload(followUp);
-      if (!payload) continue;
+      const payloads:NotificationRequest[]=[];
+      const whatsapp=this.buildPayload(followUp);if(whatsapp)payloads.push(whatsapp);
+      if(this.configService.get('CB_PUSH')==='false' && followUp.assignedTo?._id && followUp.businessId && await this.mongo.models.user.exists({_id:followUp.assignedTo._id,tenantId:followUp.tenantId,isActive:true})){payloads.push({tenantId:String(followUp.tenantId),recipient:String(followUp.assignedTo._id),channel:'push',category:'reminder',templateCode:'FOLLOWUP_REMINDER',variables:{title:'Follow-up reminder',body:`Your scheduled follow-up is due.`},idempotencyKey:`follow-up-push:${followUp._id}:${followUp.scheduledAt.getTime()}:${followUp.assignedTo._id}`});}
+      for(const payload of payloads){
       await this.outbox().updateOne(
         { idempotencyKey: payload.idempotencyKey },
         {
@@ -116,7 +127,15 @@ export class ReminderServiceWorker {
         },
         { upsert: true },
       );
+      }
     }
+  }
+
+  private async collectOverduePush():Promise<void>{
+    if(this.configService.get('CB_PUSH')!=='false')return;
+    const now=new Date();const earliest=new Date(now.getTime()-86400000*Math.max(1,Number(this.configService.get('REMINDER_LOOKBACK_DAYS')||30)));
+    const cursor=this.mongo.models.followUp.find({status:{$in:[FollowUpStatus.SCHEDULED,FollowUpStatus.OVERDUE]},scheduledAt:{$lt:now,$gte:earliest}}).select('_id tenantId assignedTo scheduledAt').lean().cursor();
+    for await(const followUp of cursor){if(!await this.mongo.models.user.exists({_id:followUp.assignedTo,tenantId:followUp.tenantId,isActive:true}))continue;const payload:NotificationRequest={tenantId:String(followUp.tenantId),recipient:String(followUp.assignedTo),channel:'push',category:'reminder',templateCode:'FOLLOWUP_OVERDUE',variables:{title:'Follow-up overdue',body:'A scheduled follow-up is overdue.'},idempotencyKey:`follow-up-overdue:${followUp._id}:${followUp.scheduledAt.getTime()}:${followUp.assignedTo}`};await this.outbox().updateOne({idempotencyKey:payload.idempotencyKey},{$setOnInsert:{tenantId:followUp.tenantId,followUpId:followUp._id,payload,status:'pending',attempts:0,nextAttemptAt:now}},{upsert:true});}
   }
 
   private buildPayload(followUp: FollowUpWithBusiness): ReminderRequest | null {
@@ -170,9 +189,10 @@ export class ReminderServiceWorker {
       Math.max(1, Number(this.configService.get('REMINDER_BATCH_SIZE') || 50)),
     );
     // Pending records survive process restarts and are never deleted on transport failure.
-    for (let page = 0; page < 100; page++) {
+    const deadline=Date.now()+15000;
+    for (let page = 0; page < 100 && Date.now()<deadline; page++) {
       const pending = await this.outbox()
-        .find({ status: 'pending', nextAttemptAt: { $lte: new Date() } })
+        .find({ status: 'pending', nextAttemptAt: { $lte: new Date() }, ...(this.configService.get('CB_PUSH')==='false'?{}:{'payload.channel':{$ne:'push'}}) })
         .sort({ createdAt: 1 })
         .limit(batchSize)
         .lean();
@@ -223,7 +243,7 @@ export class ReminderServiceWorker {
       30000 * Math.pow(2, Math.min(attempts - 1, 7)),
     );
     await this.outbox().updateOne(
-      { _id: record._id },
+      { _id: record._id, status:'pending' },
       {
         $set: {
           status: 'pending',

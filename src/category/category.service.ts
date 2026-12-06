@@ -99,8 +99,8 @@ export class CategoryService {
       isActive,
       page = 1,
       limit = 10,
-      sortBy = 'name',
-      sortOrder = 'asc',
+      sortBy = 'createdAt',
+      sortOrder = 'desc',
     } = query;
 
     this.logger.log(
@@ -141,7 +141,7 @@ export class CategoryService {
     const [data, total] = await Promise.all([
       this.mongo.models.category
         .find(filter)
-        .sort(sort)
+        .sort({ ...sort, _id: sort._id ?? -1 })
         .skip(skip)
         .limit(limit)
         .lean()

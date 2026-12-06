@@ -83,26 +83,26 @@ export class UserFilterDto {
   limit?: number = 10;
 
   @ApiPropertyOptional({
-    example: 'fullName',
+    example: 'createdAt',
     description: 'Field used for sorting',
     enum: ['fullName', 'email', 'createdAt', 'updatedAt'],
-    default: 'fullName',
+    default: 'createdAt',
   })
   @IsOptional()
   @IsString()
   @IsIn(['fullName', 'email', 'createdAt', 'updatedAt'])
-  sortBy?: string = 'fullName';
+  sortBy?: string = 'createdAt';
 
   @ApiPropertyOptional({
-    example: 'asc',
+    example: 'desc',
     description: 'Sort direction',
     enum: ['asc', 'desc'],
-    default: 'asc',
+    default: 'desc',
   })
   @IsOptional()
   @IsString()
   @IsIn(['asc', 'desc'])
-  sortOrder?: 'asc' | 'desc' = 'asc';
+  sortOrder?: 'asc' | 'desc' = 'desc';
 }
 
 

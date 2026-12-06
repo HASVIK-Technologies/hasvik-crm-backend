@@ -80,7 +80,7 @@ export class SubscriptionPlanService {
       isActive,
       page = 1,
       limit = 10,
-      sortBy = "createdAt",
+      sortBy = "-createdAt",
     } = query;
 
     const filter: Record<string, unknown> = {
@@ -114,7 +114,7 @@ export class SubscriptionPlanService {
       const [plans, total] = await Promise.all([
         this.mongo.models.subscriptionPlan
           .find(filter)
-          .sort(sort)
+          .sort({ ...sort, _id: sort._id ?? -1 })
           .skip(skip)
           .limit(limit)
           .lean()

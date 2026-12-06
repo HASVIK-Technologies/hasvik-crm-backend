@@ -1,3 +1,4 @@
+import { CrmNotificationModule } from '../notification/crm-notification.module';
 import { Module } from '@nestjs/common';
 import { BusinessController } from './business.controller';
 import { BusinessService } from './business.service';
@@ -7,7 +8,7 @@ import { SubscriptionGuard } from '../auth/guards/subscription.guard';
 import { SubscriptionModule } from '../subscription/subscription.module';
 
 @Module({
-  imports: [FollowupModule, AuditLogModule, SubscriptionModule],
+  imports: [CrmNotificationModule, FollowupModule, AuditLogModule, SubscriptionModule],
   controllers: [BusinessController],
   providers: [BusinessService, SubscriptionGuard]
 })
