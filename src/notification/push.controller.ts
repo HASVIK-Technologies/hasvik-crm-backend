@@ -1,6 +1,12 @@
 import {
   Controller,
   Post,
+  Get,
+  Patch,
+  Param,
+  Query,
+  Header,
+  BadRequestException,
   Body,
   Req,
   UseGuards,
@@ -119,6 +125,34 @@ export class PushController {
     return this.call(req, 'remove', {
       deviceId: body.deviceId,
     });
+  }
+
+  @Get('list')
+  @Header('Cache-Control', 'private, no-store')
+  @ApiOperation({ summary: 'List push notifications' })
+  listQuery(@Req() req: any, @Query() query: ListPushNotificationDto) {
+    return this.call(req, 'list', { page: query.page });
+  }
+
+  @Patch('read-all')
+  @ApiOperation({ summary: 'Mark all notifications as read' })
+  readAll(@Req() req: any) {
+    return this.call(req, 'read', {});
+  }
+
+  @Post('read-all')
+  @ApiOperation({ summary: 'Mark all notifications as read (legacy)' })
+  readAllLegacy(@Req() req: any) {
+    return this.readAll(req);
+  }
+
+  @Patch(':id/read')
+  @ApiOperation({ summary: 'Mark one notification as read' })
+  readOne(@Req() req: any, @Param('id') id: string) {
+    if (!/^[a-fA-F0-9]{24}$/.test(id)) {
+      throw new BadRequestException('Invalid notification ID');
+    }
+    return this.call(req, 'read', { id });
   }
 
   @Post('list')
