@@ -136,8 +136,8 @@ export class FollowUpService {
 
     if(process.env.CB_PUSH==='false' && data.assignedTo && this.notifications) {
       try { const target=await this.mongo.models.user.findOne({_id:data.assignedTo,tenantId,isActive:true}).select('_id').lean();
-        if(target) await this.notifications.sendScheduled({tenantId,recipient:String(target._id),channel:'push',category:'transactional',templateCode:'FOLLOWUP_ASSIGNED',variables:{title:'Followup assigned',body:'A new followup has been assigned to you.'},idempotencyKey:`followup-assigned:${savedFollowUp._id}:${target._id}`});
-      } catch { this.logger.warn('Unable to queue assignment notification'); }
+        if(target) await this.notifications.sendImmediate({tenantId,recipient:String(target._id),channel:'push',category:'transactional',templateCode:'FOLLOWUP_ASSIGNED',variables:{title:'Followup assigned',body:'A new followup has been assigned to you.'},idempotencyKey:`followup-assigned:${savedFollowUp._id}:${target._id}`});
+      } catch { this.logger.warn('Unable to send assignment notification'); }
     }
     return this.mapFollowUpResponse(
       savedFollowUp.toObject(),
@@ -667,6 +667,11 @@ export class FollowUpService {
       );
     }
 
+    const previous = await this.mongo.models.followUp.findOne({
+      _id: id, tenantId: this.mongo.toObjectId(tenantId),
+    }).lean().exec();
+    if (!previous) throw new NotFoundException('Follow-up not found.');
+
     const followUp =
       await this.mongo.models.followUp
         .findOneAndUpdate(
@@ -705,6 +710,16 @@ export class FollowUpService {
       message: 'Follow-up updated',
       details: { changedFields: Object.keys(dto) },
     });
+
+    const recipient = String(dto.assignedTo ?? previous.assignedTo ?? '');
+    if (dto.assignedTo && String(previous.assignedTo) !== String(dto.assignedTo)) {
+      await this.sendLifecyclePush(tenantId, recipient, id, 'FOLLOWUP_REASSIGNED',
+        'Follow-up reassigned', 'A follow-up has been assigned to you.', followUp.updatedAt);
+    }
+    if (dto.scheduledAt && new Date(previous.scheduledAt).getTime() !== new Date(followUp.scheduledAt).getTime()) {
+      await this.sendLifecyclePush(tenantId, recipient, id, 'FOLLOWUP_RESCHEDULED',
+        'Follow-up rescheduled', 'Your follow-up schedule has changed.', followUp.updatedAt);
+    }
 
     return this.mapFollowUpResponse(followUp);
   }
@@ -874,6 +889,11 @@ export class FollowUpService {
       update.completedAt = null;
     }
 
+    const previous = await this.mongo.models.followUp.findOne({
+      _id: id, tenantId: this.mongo.toObjectId(tenantId),
+    }).lean().exec();
+    if (!previous) throw new NotFoundException('Follow-up not found.');
+
     const followUp =
       await this.mongo.models.followUp
         .findOneAndUpdate(
@@ -917,7 +937,34 @@ export class FollowUpService {
       details: { status },
     });
 
+    if (previous.status !== status) {
+      const cancelled = status === FollowUpStatus.CANCELLED;
+      await this.sendLifecyclePush(tenantId, String(previous.assignedTo ?? ''), id,
+        cancelled ? 'FOLLOWUP_CANCELLED' : 'FOLLOWUP_COMPLETED',
+        cancelled ? 'Follow-up cancelled' : 'Follow-up completed',
+        cancelled ? 'Your follow-up has been cancelled.' : 'Your follow-up has been completed.',
+        followUp.updatedAt);
+    }
+
     return this.mapFollowUpResponse(followUp);
+  }
+
+  private async sendLifecyclePush(
+    tenantId: string, recipient: string, entityId: string,
+    event: string, title: string, body: string, revision: Date,
+  ): Promise<void> {
+    if (process.env.CB_PUSH !== 'false' || !recipient || !this.notifications) return;
+    try {
+      const target = await this.mongo.models.user.findOne({ _id: recipient, tenantId, isActive: true }).select('_id').lean();
+      if (!target) return;
+      await this.notifications.sendImmediate({
+        tenantId, recipient, channel: 'push', category: 'transactional',
+        templateCode: event, variables: { title, body },
+        idempotencyKey: `${event}:${entityId}:${recipient}:${new Date(revision).getTime()}`,
+      });
+    } catch {
+      this.logger.warn(`Unable to send ${event} notification for ${entityId}`);
+    }
   }
 
   private mapFollowUpResponse(followup: FollowUp): FollowUpResponse {

@@ -111,7 +111,7 @@ export class ReminderServiceWorker {
     for (const followUp of followUps) {
       const payloads:NotificationRequest[]=[];
       const whatsapp=this.buildPayload(followUp);if(whatsapp)payloads.push(whatsapp);
-      if(this.configService.get('CB_PUSH')==='false' && followUp.assignedTo?._id && followUp.businessId && await this.mongo.models.user.exists({_id:followUp.assignedTo._id,tenantId:followUp.tenantId,isActive:true})){payloads.push({tenantId:String(followUp.tenantId),recipient:String(followUp.assignedTo._id),channel:'push',category:'reminder',templateCode:'FOLLOWUP_REMINDER',variables:{title:'Follow-up reminder',body:`Your scheduled follow-up is due.`},idempotencyKey:`follow-up-push:${followUp._id}:${followUp.scheduledAt.getTime()}:${followUp.assignedTo._id}`});}
+      if(this.configService.get('CB_PUSH')==='false' && followUp.assignedTo?._id && followUp.businessId && await this.mongo.models.user.exists({_id:followUp.assignedTo._id,tenantId:followUp.tenantId,isActive:true})){payloads.push({tenantId:String(followUp.tenantId),recipient:String(followUp.assignedTo._id),channel:'push',deliveryMode:'immediate',category:'reminder',templateCode:'FOLLOWUP_REMINDER',variables:{title:'Follow-up reminder',body:`Your scheduled follow-up is due.`},idempotencyKey:`follow-up-push:${followUp._id}:${followUp.scheduledAt.getTime()}:${followUp.assignedTo._id}`});}
       for(const payload of payloads){
       await this.outbox().updateOne(
         { idempotencyKey: payload.idempotencyKey },
@@ -135,7 +135,7 @@ export class ReminderServiceWorker {
     if(this.configService.get('CB_PUSH')!=='false')return;
     const now=new Date();const earliest=new Date(now.getTime()-86400000*Math.max(1,Number(this.configService.get('REMINDER_LOOKBACK_DAYS')||30)));
     const cursor=this.mongo.models.followUp.find({status:{$in:[FollowUpStatus.SCHEDULED,FollowUpStatus.OVERDUE]},scheduledAt:{$lt:now,$gte:earliest}}).select('_id tenantId assignedTo scheduledAt').lean().cursor();
-    for await(const followUp of cursor){if(!await this.mongo.models.user.exists({_id:followUp.assignedTo,tenantId:followUp.tenantId,isActive:true}))continue;const payload:NotificationRequest={tenantId:String(followUp.tenantId),recipient:String(followUp.assignedTo),channel:'push',category:'reminder',templateCode:'FOLLOWUP_OVERDUE',variables:{title:'Follow-up overdue',body:'A scheduled follow-up is overdue.'},idempotencyKey:`follow-up-overdue:${followUp._id}:${followUp.scheduledAt.getTime()}:${followUp.assignedTo}`};await this.outbox().updateOne({idempotencyKey:payload.idempotencyKey},{$setOnInsert:{tenantId:followUp.tenantId,followUpId:followUp._id,payload,status:'pending',attempts:0,nextAttemptAt:now}},{upsert:true});}
+    for await(const followUp of cursor){if(!await this.mongo.models.user.exists({_id:followUp.assignedTo,tenantId:followUp.tenantId,isActive:true}))continue;const payload:NotificationRequest={tenantId:String(followUp.tenantId),recipient:String(followUp.assignedTo),channel:'push',deliveryMode:'immediate',category:'reminder',templateCode:'FOLLOWUP_OVERDUE',variables:{title:'Follow-up overdue',body:'A scheduled follow-up is overdue.'},idempotencyKey:`follow-up-overdue:${followUp._id}:${followUp.scheduledAt.getTime()}:${followUp.assignedTo}`};await this.outbox().updateOne({idempotencyKey:payload.idempotencyKey},{$setOnInsert:{tenantId:followUp.tenantId,followUpId:followUp._id,payload,status:'pending',attempts:0,nextAttemptAt:now}},{upsert:true});}
   }
 
   private buildPayload(followUp: FollowUpWithBusiness): ReminderRequest | null {
@@ -198,9 +198,24 @@ export class ReminderServiceWorker {
         .lean();
       if (!pending.length) break;
       try {
-        const results = await this.client.sendBulk(
-          pending.map((x) => x.payload),
-        );
+        // The notification service rejects immediate requests on its bulk endpoint.
+        const results: import('./notification-rest.client').ReminderResponse[] = [];
+        const scheduled = pending.map((record, index) => ({ record, index }))
+          .filter(({ record }) => record.payload.deliveryMode !== 'immediate');
+        if (scheduled.length) {
+          const bulk = await this.client.sendBulk(scheduled.map(({ record }) => record.payload));
+          results.push(...bulk.map(result => ({ ...result, index: scheduled[result.index].index })));
+        }
+        for (const [index, record] of pending.entries()) {
+          if (record.payload.deliveryMode !== 'immediate') continue;
+          if (Date.now() >= deadline) break;
+          try {
+            const response = await this.client.send(record.payload);
+            results.push({ index, ok: true, ...response });
+          } catch (error) {
+            results.push({ index, ok: false, error: error instanceof Error ? error.message : String(error) });
+          }
+        }
         for (const result of results) {
           const record = pending[result.index];
           if (!record) {
