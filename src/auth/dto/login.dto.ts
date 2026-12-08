@@ -8,7 +8,7 @@ import {
 
 export class LoginDto {
   @ApiProperty({
-    example: 'admin@hasviktech.com',
+    example: 'xxxxx@hasviktech.com',
     description: 'User email address',
   })
   @IsEmail()
@@ -16,7 +16,7 @@ export class LoginDto {
   email!: string;
 
   @ApiProperty({
-    example: 'Hasvik@143',
+    example: 'xxxxxxx',
     description: 'User password',
     minLength: 8,
   })
