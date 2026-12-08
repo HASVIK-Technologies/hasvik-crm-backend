@@ -727,11 +727,29 @@ export class FollowUpService {
     if (Array.isArray(dto.tagIds)) {
       const before = new Set((previous.tagIds ?? []).map(String));
       const after = new Set(dto.tagIds.map(String));
-      if ([...after].some(tag => !before.has(tag))) {
-        await notify([newAssignee], 'FOLLOWUP_TAG_ADDED', 'Follow-up tag added', 'One or more tags have been added.');
-      }
-      if ([...before].some(tag => !after.has(tag))) {
-        await notify([newAssignee], 'FOLLOWUP_TAG_REMOVED', 'Follow-up tag removed', 'One or more tags have been removed.');
+      const added = [...after].filter(tag => !before.has(tag));
+      const removed = [...before].filter(tag => !after.has(tag));
+      const changed = [...added, ...removed];
+      if (changed.length) {
+        const names = new Map<string, string>();
+        try {
+          const tags = await this.mongo.models.tag.find({
+            tenantId: this.mongo.toObjectId(tenantId),
+            entityType: EntityType.FOLLOWUP,
+            _id: { $in: changed.filter(tag => isObjectIdOrHexString(tag)).map(tag => this.mongo.toObjectId(tag)) },
+          }).select('_id name').lean().exec();
+          for (const tag of tags) names.set(String(tag._id), tag.name);
+        } catch {
+          this.logger.warn('Unable to resolve changed tag names for notification');
+        }
+        const describe = (ids: string[], action: string) =>
+          `${ids.length === 1 ? 'Tag' : 'Tags'} ${action}: ${ids.map(tag => names.get(tag) ?? 'Unknown tag').join(', ')}`;
+        if (added.length) {
+          await notify([newAssignee], 'FOLLOWUP_TAG_ADDED', added.length === 1 ? 'Follow-up tag added' : 'Follow-up tags added', describe(added, 'added'));
+        }
+        if (removed.length) {
+          await notify([newAssignee], 'FOLLOWUP_TAG_REMOVED', removed.length === 1 ? 'Follow-up tag removed' : 'Follow-up tags removed', describe(removed, 'removed'));
+        }
       }
     }
 
