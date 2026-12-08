@@ -1,3 +1,5 @@
+import { CrmNotificationService } from '../notification/crm-notification.service';
+import { Optional } from '@nestjs/common';
 import {
   Injectable,
   Logger,
@@ -21,6 +23,7 @@ export class NoteService {
 
   constructor(
     private readonly mongo: MongoService<MongoModels>,
+    @Optional() private readonly notifications?: CrmNotificationService,
   ) {}
 
   /**
@@ -76,6 +79,7 @@ export class NoteService {
       `Note created successfully. Note ID: ${savedNote._id}`,
     );
 
+    await this.notifyConversation(tenantId, savedNote, false);
     return savedNote;
   }
 
@@ -261,6 +265,7 @@ export class NoteService {
       );
     }
 
+    const previous = await this.mongo.models.note.findOne({ _id: id, tenantId }).lean().exec();
     const note = await this.mongo.models.note
       .findOneAndUpdate(
         { _id: id, tenantId: this.mongo.toObjectId(tenantId) },
@@ -292,7 +297,33 @@ export class NoteService {
       `Note updated successfully. Note ID: ${id}, Tenant ID: ${tenantId}`,
     );
 
+    if (previous && previous.content !== note.content) {
+      await this.notifyConversation(tenantId, note, true);
+    }
     return note;
+  }
+
+  private async notifyConversation(tenantId: string, note: Note, updated: boolean): Promise<void> {
+    if (process.env.CB_PUSH !== 'false' || !this.notifications) return;
+    try {
+      const isFollowUp = note.entityType === NoteEntityType.FOLLOW_UP;
+      const entity = isFollowUp
+        ? await this.mongo.models.followUp.findOne({ _id: note.entityId, tenantId }).lean()
+        : await this.mongo.models.business.findOne({ _id: note.entityId, tenantId }).lean();
+      if (!entity?.assignedTo) return;
+      const target = await this.mongo.models.user.findOne({ _id: entity.assignedTo, tenantId, isActive: true }).select('_id').lean();
+      if (!target) return;
+      const followUp = isFollowUp ? await this.mongo.models.followUp.findOne({ _id: note.entityId, tenantId }).select('businessId').lean() : null;
+      const lead = await this.mongo.models.business.findOne({ _id: isFollowUp ? followUp?.businessId : note.entityId, tenantId }).select('name').lean();
+      const event = updated ? 'CONVERSATION_UPDATED' : 'CONVERSATION_ADDED';
+      await this.notifications.sendImmediate({
+        tenantId, recipient: String(target._id), channel: 'push', category: 'transactional', templateCode: event,
+        variables: { title: updated ? 'Conversation updated' : 'New conversation', body: updated ? 'A conversation has been updated.' : 'A new conversation has been added.', businessName: lead?.name ?? '', actionUrl: `/${isFollowUp ? 'follow-ups' : 'businesses'}/${note.entityId}` },
+        idempotencyKey: `${event}:${note._id}:${target._id}:${new Date(note.updatedAt).getTime()}`,
+      });
+    } catch {
+      this.logger.warn(`Unable to send conversation notification for ${note._id}`);
+    }
   }
 
   /**
