@@ -453,9 +453,28 @@ export class BusinessService {
       details: { changedFields },
     });
 
-    if (dto.assignedTo && String(existingBusiness.assignedTo ?? '') !== String(dto.assignedTo)) {
-      await this.sendLifecyclePush(tenantId, dto.assignedTo, id,
-        'BUSINESS_REASSIGNED', 'Lead reassigned', 'A lead has been assigned to you.', business.updatedAt);
+    const oldAssignee = String(existingBusiness.assignedTo ?? '');
+    const newAssignee = String(dto.assignedTo ?? existingBusiness.assignedTo ?? '');
+    const recipients = [...new Set([oldAssignee, newAssignee])].filter(Boolean);
+    const notify = async (targets: string[], event: string, title: string, body: string) => {
+      await Promise.all([...new Set(targets)].filter(Boolean).map(recipient =>
+        this.sendLifecyclePush(tenantId, recipient, id, event, title, body, business.updatedAt)));
+    };
+    if (oldAssignee !== newAssignee) {
+      await notify(recipients, 'BUSINESS_REASSIGNED', 'Lead reassigned', 'The assignment has changed.');
+    }
+    if (existingBusiness.status !== business.status) {
+      await notify([newAssignee, String(existingBusiness.createdBy ?? '')], 'BUSINESS_STATUS_CHANGED', 'Lead status updated', `Status changed from ${existingBusiness.status} to ${business.status}.`);
+    }
+    if (Array.isArray(dto.tagIds)) {
+      const before = new Set((existingBusiness.tagIds ?? []).map(String));
+      const after = new Set(dto.tagIds.map(String));
+      if ([...after].some(tag => !before.has(tag))) {
+        await notify([newAssignee, String(existingBusiness.createdBy ?? '')], 'BUSINESS_TAG_ADDED', 'Lead tag added', 'One or more tags have been added.');
+      }
+      if ([...before].some(tag => !after.has(tag))) {
+        await notify([newAssignee, String(existingBusiness.createdBy ?? '')], 'BUSINESS_TAG_REMOVED', 'Lead tag removed', 'One or more tags have been removed.');
+      }
     }
 
     return this.mapBusinessResponse(business);

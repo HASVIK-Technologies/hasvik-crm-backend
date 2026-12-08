@@ -711,14 +711,28 @@ export class FollowUpService {
       details: { changedFields: Object.keys(dto) },
     });
 
-    const recipient = String(dto.assignedTo ?? previous.assignedTo ?? '');
-    if (dto.assignedTo && String(previous.assignedTo) !== String(dto.assignedTo)) {
-      await this.sendLifecyclePush(tenantId, recipient, id, 'FOLLOWUP_REASSIGNED',
-        'Follow-up reassigned', 'A follow-up has been assigned to you.', followUp.updatedAt);
+    const oldAssignee = String(previous.assignedTo ?? '');
+    const newAssignee = String(dto.assignedTo ?? previous.assignedTo ?? '');
+    const recipients = [...new Set([oldAssignee, newAssignee])].filter(Boolean);
+    const notify = async (targets: string[], event: string, title: string, body: string) => {
+      await Promise.all([...new Set(targets)].filter(Boolean).map(recipient =>
+        this.sendLifecyclePush(tenantId, recipient, id, event, title, body, followUp.updatedAt)));
+    };
+    if (oldAssignee !== newAssignee) {
+      await notify(recipients, 'FOLLOWUP_REASSIGNED', 'Follow-up reassigned', 'The assignment has changed.');
     }
     if (dto.scheduledAt && new Date(previous.scheduledAt).getTime() !== new Date(followUp.scheduledAt).getTime()) {
-      await this.sendLifecyclePush(tenantId, recipient, id, 'FOLLOWUP_RESCHEDULED',
-        'Follow-up rescheduled', 'Your follow-up schedule has changed.', followUp.updatedAt);
+      await notify([newAssignee], 'FOLLOWUP_RESCHEDULED', 'Follow-up rescheduled', 'Your follow-up schedule has changed.');
+    }
+    if (Array.isArray(dto.tagIds)) {
+      const before = new Set((previous.tagIds ?? []).map(String));
+      const after = new Set(dto.tagIds.map(String));
+      if ([...after].some(tag => !before.has(tag))) {
+        await notify([newAssignee], 'FOLLOWUP_TAG_ADDED', 'Follow-up tag added', 'One or more tags have been added.');
+      }
+      if ([...before].some(tag => !after.has(tag))) {
+        await notify([newAssignee], 'FOLLOWUP_TAG_REMOVED', 'Follow-up tag removed', 'One or more tags have been removed.');
+      }
     }
 
     return this.mapFollowUpResponse(followUp);
