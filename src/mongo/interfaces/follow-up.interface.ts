@@ -16,6 +16,9 @@ export interface FollowUp {
 
   reminderInMinutes?: number;
 
+  /** Link to join a meeting follow-up. Empty or absent when there is none. */
+  meetingLink?: string;
+
   status: FollowUpStatus;
 
   completedAt?: Date;
