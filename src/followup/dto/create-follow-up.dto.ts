@@ -12,6 +12,7 @@ import {
 import { Transform } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { FollowUpType } from 'src/mongo/enums';
+import { MeetingLink } from './meeting-link.decorator';
 
 
 export class CreateFollowUpDto {
@@ -53,6 +54,9 @@ export class CreateFollowUpDto {
   @IsInt()
   @Min(0)
   reminderInMinutes?: number;
+
+  @MeetingLink()
+  meetingLink?: string;
 
   @ApiPropertyOptional({
     description: 'Comma-separated tag IDs',

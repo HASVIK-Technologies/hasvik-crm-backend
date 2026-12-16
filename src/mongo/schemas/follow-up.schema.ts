@@ -54,6 +54,12 @@ export const FollowUpSchema: Schema<FollowUp> = new Schema<FollowUp>(
       type: Date,
     },
 
+    meetingLink: {
+      type: String,
+      trim: true,
+      maxlength: 2048,
+    },
+
     tagIds: {
       type: [Schema.Types.ObjectId],
       ref: 'Tag',
